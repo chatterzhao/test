@@ -7,10 +7,10 @@
 - Bridge 不可用（Codespace 休眠/销毁）时：降级为 GitHub MCP + Actions，明确告知用户未做本地验证。
 
 ## 本项目验证命令
-- 安装依赖：<填写，例如 npm ci>
-- 单元测试：<填写，例如 npm test>
-- Lint / 类型检查：<填写，例如 npm run lint>
-- 构建与部署：由 GitHub Actions 执行（工作流文件：<填写，例如 .github/workflows/ci.yml>），不在 Codespace 产出发布产物
+- 安装依赖：无需（本仓库无 `package.json` 与第三方依赖）
+- 单元测试：无测试脚本；用 `codespace.test` 运行实际命令并核对退出码（例如 `argv: ["node", "-e", "process.exit(0)"]`）
+- Lint / 类型检查：无（本仓库仅文本与 Markdown 配置，用 `codespace.diff` 与 `codespace.git_status` 复核即可）
+- 构建与部署：无构建产物，也无 GitHub Actions 工作流；改动经复核后由官方 GitHub MCP 提交
 
 ## 工作区与边界
 - Bridge 的 CODESPACE_WORKSPACES 只指向本仓库绝对路径，不得请求扩大白名单。
