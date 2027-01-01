@@ -58,7 +58,7 @@ Bridge 不执行 `git add`、`git commit`、`git push`，也不负责创建或�
 - 依赖安装：无需安装第三方依赖；仓库没有 `package.json`。
 - 单元测试：没有配置单元测试脚本。使用 `codespace.test` 执行与改动相关的轻量验证，并核对真实退出码及输出。
 - Lint / 类型检查：没有专用脚本；仓库内容以文本和 Markdown 配置为主，使用 `codespace.diff`、`codespace.git_status` 复核变更。
-- 构建与部署：没有需要生成的构建产物。未发现适用的 GitHub Actions 工作流或 push 事件运行记录；PR 阶段仍须通过官方 GitHub MCP 查询 Actions 运行及必需检查。没有运行记录时不得报告 CI 通过。
+- GitHub Actions：`.github/workflows/validate-agents.yml` 在涉及 `AGENTS.md` 的 PR 和推送到 `main` 时运行，检查必需规范并拒绝模板提示和自指表达；最终结论以实际 Actions 运行记录为准。
 
 ## 工作区、安全与边界
 
@@ -66,5 +66,6 @@ Bridge 不执行 `git add`、`git commit`、`git push`，也不负责创建或�
 - Codespace 休眠、隧道断开或 Bridge 状态异常时，不得声称完成工作区内验证。可继续使用官方 GitHub MCP 与 Actions 处理仓库操作和托管验证，并明确说明工作区内验证未执行。
 - Bridge 的 Git 写操作受到保护，且不提供提交、推送所需的 GitHub 写凭据。提交、推送、创建 PR 和合并 PR 一律使用官方 GitHub MCP。
 - 不得覆盖已有的用户改动，不得把构建缓存或发布产物留在工作区污染 diff。
+- **工作区不干净时的处理**：先保存并检查 `git_status` 与完整 `diff`，逐个文件区分用户改动、任务改动和远端已合并内容；禁止直接执行 `git reset --hard`、`git clean -fd` 或覆盖式写入。若工作区文件与目标远端分支逐字节一致、但相对本地 HEAD 仍显示修改，应记录为工作区基线落后/快照未同步，不得误报为用户未提交改动；Bridge Git 写保护开启时不得绕过保护强制清理，应请求刷新/重建工作区，或保留并明确报告状态。只有确认某项改动属于该任务且已安全提交到远端后，才考虑清理该项工作区差异。
 - 命令受超时和输出长度限制。超时、非零退出码、输出截断均须如实报告；必要时拆分命令或缩小输出范围。
 - 交付记录应分别列出 Codespace 工作区内测试结果、GitHub Actions 结果、提交 SHA、PR 地址及合并状态；没有取得的结果标记为未执行或未确认，不得推断为通过。

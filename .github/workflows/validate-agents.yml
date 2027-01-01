@@ -1,0 +1,87 @@
+name: Validate agent instructions
+
+on:
+  pull_request:
+    paths:
+      - "AGENTS.md"
+      - ".github/workflows/validate-agents.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "AGENTS.md"
+      - ".github/workflows/validate-agents.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-agents-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-agents:
+    name: Validate AGENTS.md
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate required guidance and reject placeholders
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          path = Path("AGENTS.md")
+          if not path.is_file():
+              print("ERROR: AGENTS.md is missing")
+              sys.exit(1)
+
+          content = path.read_text(encoding="utf-8")
+          required = [
+              "Codespace Bridge",
+              "官方 GitHub MCP",
+              "GitHub Actions",
+              "codespace.write_file",
+              "不得通过 Codespace Bridge 执行提交或推送",
+              "不得声称 CI 已通过",
+          ]
+          forbidden = [
+              r"TODO",
+              r"TBD",
+              r"FIXME",
+              r"待填写",
+              r"待补充",
+              r"待确认",
+              r"填写示例",
+              r"<项目名>",
+              r"<仓库名>",
+              r"本项目",
+              r"本仓库",
+              r"本次",
+              r"本轮",
+              r"本文件",
+              r"当前",
+          ]
+
+          missing = [item for item in required if item not in content]
+          found = [pattern for pattern in forbidden if re.search(pattern, content, re.IGNORECASE)]
+
+          if missing or found:
+              if missing:
+                  print("Missing required guidance:")
+                  for item in missing:
+                      print(f"  - {item}")
+              if found:
+                  print("Forbidden template/self-reference patterns:")
+                  for item in found:
+                      print(f"  - {item}")
+              sys.exit(1)
+
+          print(f"AGENTS.md validation passed ({len(content.encode('utf-8'))} bytes)")
+          print(f"Required phrases: {len(required)}; forbidden patterns: {len(forbidden)}")
+          PY
