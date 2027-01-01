@@ -25,6 +25,13 @@
 - 构建、打包、发布和部署等托管任务由 GitHub Actions 执行；只有构建是 Codespace 测试的必要前置条件时，才在工作区执行，并明确标注为工作区内验证，不视为最终 CI 或发布结果。
 - Actions 失败时，先通过官方 GitHub MCP 查看日志，再使用 Codespace Bridge 复现和修复；修复提交通过官方 GitHub MCP 推送，随后检查新提交对应的 Actions 结果。
 
+## 仓库验证约定
+
+- 依赖安装：无需安装第三方依赖；仓库没有 `package.json`。
+- 单元测试：没有配置单元测试脚本。使用 `codespace.test` 执行与改动相关的轻量验证，并核对真实退出码及输出。
+- Lint / 类型检查：没有专用脚本；仓库内容以文本和 Markdown 配置为主，使用 `codespace.diff`、`codespace.git_status` 复核变更。
+- 构建与部署：没有需要生成的构建产物。未发现适用的 GitHub Actions 工作流或 push 事件运行记录；PR 阶段仍须通过官方 GitHub MCP 查询 Actions 运行及必需检查。没有运行记录时不得报告 CI 通过。
+
 ## 工作区、安全与边界
 
 - Bridge 只能访问 `CODESPACE_WORKSPACES` 白名单内的绝对路径。所有文件操作必须限定在已授权工作区；不得请求扩大白名单或挂载整个 `/workspaces`。
