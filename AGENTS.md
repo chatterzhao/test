@@ -10,13 +10,41 @@
 ## 标准双 MCP 闭环
 
 1. **确认工作区**：先调用 `codespace.status`，确认 Bridge 已连接且目标目录位于允许的工作区路径内；随后调用 `codespace.git_status`，记录分支及已有暂存、未暂存和未跟踪改动。不得覆盖或混入无关改动。
-2. **理解目标**：使用 `codespace.read_file`、`codespace.search` 等读取相关文件；必要时通过官方 GitHub MCP 对照远端分支、文件和提交，确认两侧内容一致或明确差异。
-3. **快速改测**：使用 `codespace.edit_file` 或 `codespace.apply_patch` 修改工作区文件；补丁优先以 `dry_run: true` 校验。通过 `codespace.test` 执行针对性测试，检查真实 `exitCode`、`stdout`、`stderr`、超时和截断标记。非零退出码视为失败，读取输出、修复并重跑，直至通过；不得仅凭命令已启动就宣称成功。
-4. **复核工作区**：测试通过后调用 `codespace.diff` 和 `codespace.git_status`，检查完整改动及文件范围。输出被截断时缩小检查范围，不得要求放宽输出限制。确认待提交内容与已验证内容一致。
-5. **通过官方 GitHub MCP 提交推送**：使用官方 GitHub MCP 在目标仓库创建工作分支，并将已复核的变更提交到该分支。提交内容必须与 Codespace 验证的内容一致；不要使用 Bridge 的 Git 写命令。若工作区与远端存在差异，先核对并解决差异，再创建提交。
-6. **创建 PR 并检查 Actions**：使用官方 GitHub MCP 创建 PR，目标分支和变更范围须明确。通过官方 GitHub MCP 查询 PR 对应提交的 GitHub Actions 运行状态；如工作流尚未启动，等待其产生结果后再判断。检查所有必需检查项及相关作业结果，不以 Codespace 测试替代 CI。
-7. **处理 CI 失败**：使用官方 GitHub MCP 获取失败作业和日志，定位失败原因；回到 Codespace 复现、修复并重新执行工作区内测试，复核 diff 后再通过官方 GitHub MCP 更新分支。等待对应 Actions 重新运行并确认结果。
-8. **合并与收尾**：只有在变更审查完成、必需的 Actions 检查通过且 PR 满足仓库保护规则时，才通过官方 GitHub MCP 合并 PR。合并后再次读取 PR 和目标分支信息，确认合并状态及最终提交 SHA。
+2. **读取目标文件**：调用 `codespace.read_file` 读取目标文件完整内容。修改前检查文件是否存在已有改动，并与 GitHub 目标分支上的版本核对；存在差异时先明确差异及处理方式。
+3. **写入完整内容**：需要整体更新时使用 `codespace.write_file` 写入完整 UTF-8 文件内容；局部修改优先使用 `codespace.edit_file`，多处修改可使用 `codespace.apply_patch`。不得覆盖未经核对的用户改动。
+4. **执行工作区检查**：使用 `codespace.test` 执行针对性只读检查或测试，核对真实 `exitCode`、`stdout`、`stderr`、超时和截断标记。非零退出码视为失败，读取输出、修复并重跑，直至通过；不得仅凭命令已启动就宣称成功。
+5. **复核完整差异**：调用 `codespace.diff` 和 `codespace.git_status`，检查完整改动及文件范围。输出被截断时缩小检查范围，不得要求放宽输出限制。确认待提交内容与已验证内容一致。
+6. **通过官方 GitHub MCP 创建分支并提交推送**：使用官方 GitHub MCP 基于指定目标分支创建工作分支，再将已复核的完整文件内容提交到该分支。提交内容必须与 Codespace 验证的内容一致。不得使用 Bridge 的 Git 写命令执行 commit、push。
+7. **创建 PR 并检查 Actions**：使用官方 GitHub MCP 创建 PR，明确目标分支和变更范围。通过官方 GitHub MCP 查询 PR 对应提交的 GitHub Actions 运行状态；如工作流尚未启动，等待其产生结果后再判断。检查所有必需检查项及相关作业结果，不以 Codespace 测试替代 CI。
+8. **处理 CI 失败**：使用官方 GitHub MCP 获取失败作业和日志，定位失败原因；回到 Codespace 复现、修复并重新执行工作区内测试，复核 diff 后再通过官方 GitHub MCP 更新分支。等待对应 Actions 重新运行并确认结果。
+9. **合并与收尾**：只有在变更审查完成、必需的 Actions 检查通过且 PR 满足仓库保护规则时，才通过官方 GitHub MCP 合并 PR。合并后再次读取 PR 和目标分支文件，确认合并状态、最终提交 SHA 及文件内容。
+
+## 两个通道的工具调用顺序
+
+### Codespace MCP
+
+- `codespace.status`：确认 Bridge 连接、工作区白名单和工作区状态。
+- `codespace.git_status`：确认分支、暂存、未暂存及未跟踪文件，识别已有改动。
+- `codespace.read_file`：读取 `/workspaces/<repo>/...` 中的目标文件。
+- `codespace.write_file`：写入更新后的完整文件内容；该操作只修改工作区，不创建 Git commit。
+- `codespace.test`：执行只读检查或针对性测试，保留真实退出码和标准输出、错误输出。
+- `codespace.diff`：复核完整差异；必要时再次调用 `codespace.git_status` 确认改动范围。
+
+Bridge 不执行 `git add`、`git commit`、`git push`，也不负责创建或合并 PR。
+
+### 官方 GitHub MCP
+
+- `create_branch`：基于目标分支或明确的 commit SHA 创建工作分支。
+- `fetch_file`：读取目标分支文件并取得更新所需的 blob SHA。
+- `update_file`：将已通过工作区检查的完整文件内容提交到指定分支；按顺序写入，不并行更新同一路径。
+- `fetch_file`：回读分支文件，确认远端内容与工作区验证版本一致。
+- `create_pull_request`：创建指向目标分支的 PR。
+- `fetch_commit_workflow_runs`、`get_commit_combined_status`：检查 Actions 运行和提交状态。
+- `get_pr_info`：确认 PR 状态、可合并状态及合并信息。
+- `merge_pull_request`：在满足审查、CI 和保护规则后合并 PR。
+- 合并后再次调用 `get_pr_info` 和 `fetch_file`，确认 PR 已合并且目标分支文件内容正确。
+
+工具名称以已连接 MCP 实际公开的工具为准；若工具不可用、权限不足或返回错误，必须报告真实情况，不得把计划调用写成已执行。
 
 ## GitHub Actions 与仓库配置
 
